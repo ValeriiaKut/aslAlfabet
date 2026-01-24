@@ -2,52 +2,60 @@ package com.example.myapplication
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.support.image.TensorImage
-import org.tensorflow.lite.support.tensorbuffer.TensorBuffer
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
-import androidx.core.graphics.scale
 
 class TFLiteHelper(context: Context) {
 
     private val interpreter: Interpreter
 
     init {
-        val model = loadModelFile(context)
-        interpreter = Interpreter(model)
+        interpreter = Interpreter(loadModelFile(context))
     }
 
     private fun loadModelFile(context: Context): MappedByteBuffer {
-        val fileDescriptor = context.assets.openFd("model.tflite")
-        val inputStream = fileDescriptor.createInputStream()
-        val fileChannel = inputStream.channel
-        val startOffset = fileDescriptor.startOffset
-        val declaredLength = fileDescriptor.declaredLength
-        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
+        val fd = context.assets.openFd("model.tflite")
+        val input = fd.createInputStream()
+        val channel = input.channel
+        return channel.map(
+            FileChannel.MapMode.READ_ONLY,
+            fd.startOffset,
+            fd.declaredLength
+        )
     }
 
     fun run(bitmap: Bitmap): FloatArray {
 
-        // 1) Resize to 96x96
         val resized = bitmap.scale(96, 96)
 
-        // 2) Convert to TensorImage
-        val tensorImage = TensorImage.fromBitmap(resized)
-
-        // 3) Normalize to [-1, 1] (EfficientNet requirement)
-        val floatArray = tensorImage.tensorBuffer.floatArray
-        for (i in floatArray.indices) {
-            floatArray[i] = (floatArray[i] / 127.5f) - 1f
+        // input [1, 96, 96, 3]
+        val input = Array(1) {
+            Array(96) {
+                Array(96) {
+                    FloatArray(3)
+                }
+            }
         }
 
-        val inputBuffer = TensorBuffer.createFixedSize(intArrayOf(1, 96, 96, 3), org.tensorflow.lite.DataType.FLOAT32)
-        inputBuffer.loadArray(floatArray)
+        for (y in 0 until 96) {
+            for (x in 0 until 96) {
+                val pixel = resized[x, y]
 
-        val outputBuffer = TensorBuffer.createFixedSize(intArrayOf(1, 1), org.tensorflow.lite.DataType.FLOAT32)
 
-        interpreter.run(inputBuffer.buffer, outputBuffer.buffer.rewind())
+                input[0][y][x][0] = (android.graphics.Color.red(pixel) / 127.5f) - 1f
+                input[0][y][x][1] = (android.graphics.Color.green(pixel) / 127.5f) - 1f
+                input[0][y][x][2] = (android.graphics.Color.blue(pixel) / 127.5f) - 1f
+            }
+        }
 
-        return outputBuffer.floatArray
+        val output = Array(1) { FloatArray(25) }
+
+        interpreter.run(input, output)
+
+        return output[0]
     }
 }
+
