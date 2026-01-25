@@ -59,4 +59,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("org.tensorflow:tensorflow-lite:2.17.0")
     implementation("org.tensorflow:tensorflow-lite-support:0.5.0")
+    implementation ("androidx.camera:camera-core:1.3.2")
+    implementation ("androidx.camera:camera-camera2:1.5.2")
+    implementation ("androidx.camera:camera-lifecycle:1.5.2")
+    implementation ("androidx.camera:camera-view:1.5.2")
+
 }

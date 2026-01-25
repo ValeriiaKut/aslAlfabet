@@ -1,7 +1,8 @@
-package com.example.myapplication
+package com.example.myapplication.ml
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import org.tensorflow.lite.Interpreter
@@ -45,9 +46,9 @@ class TFLiteHelper(context: Context) {
                 val pixel = resized[x, y]
 
 
-                input[0][y][x][0] = (android.graphics.Color.red(pixel) / 127.5f) - 1f
-                input[0][y][x][1] = (android.graphics.Color.green(pixel) / 127.5f) - 1f
-                input[0][y][x][2] = (android.graphics.Color.blue(pixel) / 127.5f) - 1f
+                input[0][y][x][0] = (Color.red(pixel) / 127.5f) - 1f
+                input[0][y][x][1] = (Color.green(pixel) / 127.5f) - 1f
+                input[0][y][x][2] = (Color.blue(pixel) / 127.5f) - 1f
             }
         }
 
@@ -58,4 +59,3 @@ class TFLiteHelper(context: Context) {
         return output[0]
     }
 }
-
