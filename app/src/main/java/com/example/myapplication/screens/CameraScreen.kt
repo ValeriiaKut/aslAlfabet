@@ -2,6 +2,7 @@ package com.example.myapplication.screens
 
 import android.util.Log
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -10,50 +11,62 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.myapplication.PredictionOverlay
+import com.example.myapplication.ml.TFLiteHelper
+
 
 @Composable
-fun CameraScreen() {
+fun CameraScreen(tfliteHelper: TFLiteHelper) {
     val context = LocalContext.current
-
-    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
-
-    val previewView = remember { PreviewView(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // 1) створюємо CameraProvider
-    val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
+    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    val previewView = remember { PreviewView(context) }
+    val overlay = remember { PredictionOverlay(context) }
 
-    // 2) коли lensFacing змінюється — перебиндим камеру
     LaunchedEffect(lensFacing) {
-        val cameraProvider = cameraProviderFuture.get()
+        val cameraProvider = ProcessCameraProvider.getInstance(context).get()
 
         val preview = Preview.Builder().build().also {
-            it.surfaceProvider = previewView.surfaceProvider
+            it.setSurfaceProvider(previewView.surfaceProvider)
         }
 
         val cameraSelector = CameraSelector.Builder()
             .requireLensFacing(lensFacing)
             .build()
+        val analyzer = ImageAnalysis.Builder().build().also {
+            it.setAnalyzer(ContextCompat.getMainExecutor(context)) { image ->
+                val bitmap = previewView.bitmap
+                if (bitmap != null) {
+                    val predictions = tfliteHelper.run(bitmap)
+                    overlay.predictions = predictions
+
+                    // -------------------------------
+                    // Тут додаємо визначення букви
+                    val maxIndex = predictions.indices.maxByOrNull { predictions[it] } ?: 0
+                    overlay.currentLetter = ('A' + maxIndex).toString()
+                    // -------------------------------
+                }
+                image.close()
+            }
+        }
+
 
         try {
             cameraProvider.unbindAll()
             cameraProvider.bindToLifecycle(
                 lifecycleOwner,
                 cameraSelector,
-                preview
+                preview,
+                analyzer
             )
         } catch (exc: Exception) {
             Log.e("CameraX", "Use case binding failed", exc)
@@ -61,10 +74,8 @@ fun CameraScreen() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { previewView },
-            modifier = Modifier.fillMaxSize()
-        )
+        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        AndroidView(factory = { overlay }, modifier = Modifier.fillMaxSize())
 
         Button(
             onClick = {
@@ -77,7 +88,7 @@ fun CameraScreen() {
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
-            Text(text = "Switch Camera")
+            Text("Switch Camera")
         }
     }
 }
