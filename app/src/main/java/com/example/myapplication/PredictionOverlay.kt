@@ -1,11 +1,8 @@
 package com.example.myapplication
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
-import android.content.Context
 import android.view.View
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -15,10 +12,9 @@ class PredictionOverlay(context: Context) : View(context) {
     var predictions: FloatArray = FloatArray(0)
         set(value) {
             field = value
-            invalidate() // перерисовка
+            invalidate()
         }
 
-    // Додаємо змінну для букви
     var currentLetter: String = ""
         set(value) {
             field = value
@@ -40,20 +36,19 @@ class PredictionOverlay(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        val size = width.coerceAtMost(height)
+        width.coerceAtMost(height)
         val scaleX = width / 96f
         val scaleY = height / 96f
 
-        // Малюємо точки
+
         for (i in 0 until predictions.size step 2) {
-            if (i + 1 >= predictions.size) break  // <-- додаємо перевірку
+            if (i + 1 >= predictions.size) break
             val x = predictions[i] * scaleX
             val y = predictions[i + 1] * scaleY
             canvas.drawCircle(x, y, 8f, paint)
         }
 
 
-        // Малюємо букву зверху
         if (currentLetter.isNotEmpty()) {
             canvas.drawText(currentLetter, 20f, 100f, textPaint)
         }

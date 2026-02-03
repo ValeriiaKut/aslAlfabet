@@ -28,7 +28,7 @@ fun CameraScreen(tfliteHelper: TFLiteHelper) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     val previewView = remember { PreviewView(context) }
     val overlay = remember { PredictionOverlay(context) }
 
@@ -36,24 +36,21 @@ fun CameraScreen(tfliteHelper: TFLiteHelper) {
         val cameraProvider = ProcessCameraProvider.getInstance(context).get()
 
         val preview = Preview.Builder().build().also {
-            it.setSurfaceProvider(previewView.surfaceProvider)
+            it.surfaceProvider = previewView.surfaceProvider
         }
 
         val cameraSelector = CameraSelector.Builder()
             .requireLensFacing(lensFacing)
             .build()
-        val analyzer = ImageAnalysis.Builder().build().also {
+        val analyzer = ImageAnalysis.Builder().build().also { it ->
             it.setAnalyzer(ContextCompat.getMainExecutor(context)) { image ->
                 val bitmap = previewView.bitmap
                 if (bitmap != null) {
                     val predictions = tfliteHelper.run(bitmap)
                     overlay.predictions = predictions
 
-                    // -------------------------------
-                    // Тут додаємо визначення букви
                     val maxIndex = predictions.indices.maxByOrNull { predictions[it] } ?: 0
                     overlay.currentLetter = ('A' + maxIndex).toString()
-                    // -------------------------------
                 }
                 image.close()
             }
