@@ -16,8 +16,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven ("https://maven.google.com" )
+
     }
 }
 
 rootProject.name = "My Application"
 include(":app")
+include(":opencv")

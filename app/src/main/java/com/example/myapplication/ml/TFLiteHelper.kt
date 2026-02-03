@@ -1,61 +1,62 @@
 package com.example.myapplication.ml
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Color
-import androidx.core.graphics.get
-import androidx.core.graphics.scale
+import android.util.Log
 import org.tensorflow.lite.Interpreter
+import java.io.FileInputStream
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
 class TFLiteHelper(context: Context) {
 
+    companion object {
+        const val INPUT_SIZE = 96
+        const val NUM_CHANNELS = 3
+        const val NUM_CLASSES = 25
+        private const val TAG = "TFLiteHelper"
+    }
+
     private val interpreter: Interpreter
 
     init {
-        interpreter = Interpreter(loadModelFile(context))
+        val model = loadModelFile(context)
+        val options = Interpreter.Options().apply {
+            setNumThreads(4)
+            setUseXNNPACK(true)
+        }
+
+        interpreter = Interpreter(model, options)
+        Log.d(TAG, "TFLite interpreter initialized")
     }
 
     private fun loadModelFile(context: Context): MappedByteBuffer {
-        val fd = context.assets.openFd("model.tflite")
-        val input = fd.createInputStream()
-        val channel = input.channel
-        return channel.map(
+        val assetFileDescriptor = context.assets.openFd("model.tflite")
+        val inputStream = FileInputStream(assetFileDescriptor.fileDescriptor)
+        val fileChannel = inputStream.channel
+        val startOffset = assetFileDescriptor.startOffset
+        val declaredLength = assetFileDescriptor.declaredLength
+
+        return fileChannel.map(
             FileChannel.MapMode.READ_ONLY,
-            fd.startOffset,
-            fd.declaredLength
+            startOffset,
+            declaredLength
         )
     }
 
-    fun run(bitmap: Bitmap): FloatArray {
+    fun run(input: Array<Array<Array<FloatArray>>>): FloatArray {
+        val output = Array(1) { FloatArray(NUM_CLASSES) }
 
-        val resized = bitmap.scale(96, 96)
-
-        // input [1, 96, 96, 3]
-        val input = Array(1) {
-            Array(96) {
-                Array(96) {
-                    FloatArray(3)
-                }
-            }
+        try {
+            interpreter.run(input, output)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error running inference: ${e.message}")
+            return FloatArray(NUM_CLASSES) // Return empty array on error
         }
-
-        for (y in 0 until 96) {
-            for (x in 0 until 96) {
-                val pixel = resized[x, y]
-
-
-                input[0][y][x][0] = (Color.red(pixel) / 127.5f) - 1f
-                input[0][y][x][1] = (Color.green(pixel) / 127.5f) - 1f
-                input[0][y][x][2] = (Color.blue(pixel) / 127.5f) - 1f
-            }
-        }
-
-        val output = Array(1) { FloatArray(25) }
-
-        interpreter.run(input, output)
 
         return output[0]
+    }
+
+    fun close() {
+        interpreter.close()
     }
 }
